@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle de Aluguéis</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#14181f;--mu:#667085;--bd:#e3e6eb;--pr:#2457e6;--prt:#fff;--ok:#12805c;--okb:#dff5ec;--er:#c4291c;--erb:#fde7e5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#1a1f29;--tx:#eef1f6;--mu:#9aa4b5;--bd:#2c3340;--pr:#6b93ff;--prt:#0f1218;--ok:#4fd1a0;--okb:#12352a;--er:#ff8a80;--erb:#3d1b18}}
+:root[data-theme="dark"]{--bg:#0f1218;--card:#1a1f29;--tx:#eef1f6;--mu:#9aa4b5;--bd:#2c3340;--pr:#6b93ff;--prt:#0f1218;--ok:#4fd1a0;--okb:#12352a;--er:#ff8a80;--erb:#3d1b18}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#root{max-width:560px;margin:0 auto;padding:12px 12px 88px}
+h1{font-size:22px;margin:8px 0}h2{font-size:17px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:11px}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--pr);color:var(--prt);font-weight:600;cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.lnk{background:none;color:var(--pr);padding:6px 0;font-weight:500}
+button.x{background:var(--erb);color:var(--er);padding:10px 12px}
+.full{width:100%;margin-top:12px}
+.mu{color:var(--mu);font-size:14px}.err{color:var(--er);font-size:14px;margin-top:8px}.okm{color:var(--ok);font-size:14px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row2{display:grid;grid-template-columns:1fr auto 1fr auto auto;gap:6px;align-items:center;margin-bottom:8px}
+.row3{display:grid;grid-template-columns:1fr auto;gap:6px;margin-bottom:8px}
+.val{font-size:22px;font-weight:700;margin-top:10px}
+.tag{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px}
+.t-run{background:var(--okb);color:var(--ok)}.t-end{background:var(--erb);color:var(--er)}.t-fin{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
+.cd{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0}.cd.e{color:var(--er)}
+.acts{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:8px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden;margin:4px 0 12px}.bar div{height:100%;background:var(--pr)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;background:none;color:var(--mu);border-radius:8px}nav button.on{color:var(--pr)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:9}
+</style></head><body>
+<div id="root"></div><div id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mem={};
+const st={get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]??null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}};
+const jp=(s,d)=>{try{return JSON.parse(s)||d}catch(e){return d}};
+const R=v=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dmy=s=>s.split('-').reverse().join('/');
+const fmt=ms=>{ms=Math.floor(ms/1000);const h=Math.floor(ms/3600),m=Math.floor(ms%3600/60),s=ms%60;return(h?h+':'+pad(m):pad(m))+':'+pad(s)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const num=v=>Math.max(0,parseFloat(String(v).replace(',','.'))||0);
+async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+let users=jp(st.get('alu_users'),{}),me=st.get('alu_me'),D=null,day=ymd(new Date()),autoDay=true,tab='hoje',timer,pend=null,rp='dia',rref=ymd(new Date());
+const save=()=>st.set('alu_d_'+me,JSON.stringify(D));
+const saveU=()=>st.set('alu_users',JSON.stringify(users));
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
+function msg(t){$('#msg').textContent=t}
+
+/* ---------- Autenticação ---------- */
+function authView(mode,note){
+  const em='<label>E-mail</label><input id="e" type="email" autocomplete="email" inputmode="email">';
+  const pw=(id,l)=>`<label>${l}</label><input id="${id}" type="password" autocomplete="${id=='p'&&mode=='login'?'current-password':'new-password'}">`;
+  let h='<h1>🚗 Controle de Aluguéis</h1>'+(note?`<div class="okm">${esc(note)}</div>`:'');
+  if(mode=='login')h+=`<div class="card">${em}${pw('p','Senha')}<button class="full" onclick="login()">Entrar</button><div id="msg" class="err"></div><div class="row"><button class="lnk" onclick="authView('forgot')">Esqueci minha senha</button><button class="lnk" onclick="authView('reg')">Criar conta</button></div></div>`;
+  if(mode=='reg')h+=`<div class="card"><h2>Criar conta</h2>${em}${pw('p','Senha (mínimo 6 caracteres)')}${pw('p2','Repita a senha')}<button class="full" onclick="register()">Cadastrar</button><div id="msg" class="err"></div><button class="lnk" onclick="authView('login')">Já tenho conta</button></div>`;
+  if(mode=='forgot')h+=`<div class="card"><h2>Recuperar senha</h2><p class="mu">Informe seu e-mail, o código de recuperação recebido no cadastro e a nova senha.</p>${em}<label>Código de recuperação</label><input id="k" autocapitalize="characters" placeholder="XXXX-XXXX">${pw('p','Nova senha')}<button class="full" onclick="reset()">Redefinir senha</button><div id="msg" class="err"></div><button class="lnk" onclick="authView('login')">Voltar</button></div>`;
+  if(mode=='code')h+=`<div class="card"><h2>Guarde seu código de recuperação</h2><p class="mu">Ele aparece só agora e é necessário para redefinir a senha caso você a esqueça.</p><div class="val" style="letter-spacing:2px">${esc(note2)}</div><button class="full" onclick="enter(pendEmail)">Já anotei, continuar</button></div>`;
+  $('#root').innerHTML=h;
+}
+let note2='',pendEmail='';
+async function register(){
+  const e=$('#e').value.trim().toLowerCase(),p=$('#p').value;
+  if(!/^\S+@\S+\.\S+$/.test(e))return msg('E-mail inválido.');
+  if(p.length<6)return msg('A senha precisa ter ao menos 6 caracteres.');
+  if(p!==$('#p2').value)return msg('As senhas não conferem.');
+  if(users[e])return msg('Este e-mail já está cadastrado.');
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));
+  const code=[...r].map(x=>A[x%A.length]).join(''),s=uid();
+  users[e]={s,h:await hash(s+p),k:await hash(s+code)};saveU();
+  note2=code.slice(0,4)+'-'+code.slice(4);pendEmail=e;authView('code');
+}
+async function login(){
+  const e=$('#e').value.trim().toLowerCase(),u=users[e];
+  if(!u||await hash(u.s+$('#p').value)!==u.h)return msg('E-mail ou senha incorretos.');
+  enter(e);
+}
+async function reset(){
+  const e=$('#e').value.trim().toLowerCase(),u=users[e],k=$('#k').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),p=$('#p').value;
+  if(!u||await hash(u.s+k)!==u.k)return msg('E-mail ou código de recuperação incorretos.');
+  if(p.length<6)return msg('A nova senha precisa ter ao menos 6 caracteres.');
+  u.h=await hash(u.s+p);saveU();authView('login','Senha redefinida. Faça login.');
+}
+function enter(e){
+  me=e;st.set('alu_me',e);
+  D=jp(st.get('alu_d_'+e),null)||{vehicles:['Carro 1','Drift 1','Drift 2','Drift 3'].map(n=>({id:uid(),name:n})),times:[10,15,20].map(m=>({id:uid(),m,p:m})),rentals:[]};
+  save();tab='hoje';day=ymd(new Date());autoDay=true;app();
+}
+function logout(){me=null;st.set('alu_me','');D=null;clearInterval(timer);authView('login')}
+
+/* ---------- App ---------- */
+const tp=r=>r.it.reduce((a,i)=>a+i.p,0),tm=r=>r.it.reduce((a,i)=>a+i.m,0);
+const endOf=r=>{let e=r.s;r.it.forEach(i=>{e=Math.max(e,i.t)+i.m*60000});return e};
+const tl=t=>t.m+' min · '+R(t.p);
+const opts=(a,f)=>a.map(f).join('');
+function app(){
+  $('#root').innerHTML=`<div class="row"><b>🚗 ${esc(me)}</b><button class="sec" onclick="logout()">Sair</button></div><h1 id="ttl"></h1><div id="m"></div><nav>${[['hoje','📋 Hoje'],['rel','📊 Relatório'],['cfg','⚙️ Config']].map(([k,l])=>`<button id="n_${k}" onclick="go('${k}')">${l}</button>`).join('')}</nav>`;
+  show();clearInterval(timer);timer=setInterval(tick,1000);
+}
+function go(t){tab=t;show()}
+function show(){
+  ['hoje','rel','cfg'].forEach(k=>$('#n_'+k).className=k==tab?'on':'');
+  $('#ttl').textContent={hoje:'Controle do dia',rel:'Relatório',cfg:'Configurações'}[tab];
+  const m=$('#m');tab=='hoje'?hoje(m):tab=='rel'?rel(m):cfg(m);
+}
+
+/* Hoje */
+function hoje(m){
+  const busy=new Set(D.rentals.filter(r=>r.live).map(r=>r.v)),past=day!==ymd(new Date());
+  m.innerHTML=`<div class="card"><h2>Novo aluguel</h2>
+  <label>Data do registro</label><input id="dt" type="date" value="${day}" onchange="setDay(this.value)">
+  <label>Veículo</label><select id="vs">${opts(D.vehicles,v=>`<option value="${v.id}">${esc(v.name)}${busy.has(v.id)?' (em uso)':''}</option>`)}</select>
+  <label>Cliente</label><input id="cl" placeholder="Nome do cliente" autocomplete="off">
+  <label>Tempo</label><select id="ts" onchange="upd()">${opts(D.times,t=>`<option value="${t.id}">${t.m} min</option>`)}</select>
+  <div class="val">A receber: <span id="val">${R(0)}</span></div>
+  <button class="full" onclick="add()">${past?'Registrar':'Iniciar aluguel'}</button>
+  ${past?'<p class="mu">Data diferente de hoje: o registro entra como finalizado, sem cronômetro.</p>':''}</div><div id="list"></div>`;
+  upd();list();
+}
+function setDay(v){if(!v)return;day=v;autoDay=v===ymd(new Date());hoje($('#m'))}
+function upd(){const t=D.times.find(x=>x.id==$('#ts').value);$('#val').textContent=R(t?t.p:0)}
+function add(){
+  const v=D.vehicles.find(x=>x.id==$('#vs').value),t=D.times.find(x=>x.id==$('#ts').value),c=$('#cl').value.trim();
+  if(!v||!t)return toast('Cadastre veículos e tempos em Config.');
+  if(!c)return toast('Digite o nome do cliente.');
+  const past=day!==ymd(new Date()),s=past?new Date(day+'T12:00:00').getTime():Date.now();
+  D.rentals.push({id:uid(),v:v.id,vn:v.name,c,d:day,s,live:!past,it:[{m:t.m,p:t.p,t:s}]});
+  save();$('#cl').value='';hoje($('#m'));
+}
+function list(){
+  const el=$('#list');if(!el)return;
+  const isT=day===ymd(new Date()),rs=D.rentals.filter(r=>r.d===day||(isT&&r.live)).sort((a,b)=>(b.live-a.live)||b.s-a.s);
+  const total=rs.filter(r=>r.d===day).reduce((a,r)=>a+tp(r),0),now=Date.now();
+  el.innerHTML=`<div class="row" style="margin:4px 2px 10px"><b>Registros de ${isT?'hoje':dmy(day)}</b><b>${R(total)}</b></div>`+
+  (rs.length?rs.map(r=>{
+    const rem=endOf(r)-now,ended=r.live&&rem<=0;
+    return `<div class="card"><div class="row"><b>${esc((D.vehicles.find(x=>x.id==r.v)||{name:r.vn}).name)}</b><span class="tag ${!r.live?'t-fin':ended?'t-end':'t-run'}">${!r.live?'Finalizado':ended?'Tempo acabado':'Em andamento'}</span></div>
+    <div class="mu">${esc(r.c)} · ${r.d!==day?dmy(r.d)+' · ':''}${r.it.map(i=>i.m).join(' + ')} min</div>
+    ${r.live?`<div class="cd${ended?' e':''}" data-cd="${r.id}" data-e="${ended?1:0}">${(rem>0?'':'+')+fmt(Math.abs(rem))}</div><div class="mu">Tempo total contratado: ${tm(r)} min${ended?' · excedido':''}</div>`:''}
+    <div class="row" style="margin-top:6px"><span>Valor a receber</span><b>${R(tp(r))}</b></div>
+    ${r.live?`<div class="acts"><select id="a_${r.id}">${opts(D.times,t=>`<option value="${t.id}">+ ${tl(t)}</option>`)}</select><button onclick="addT('${r.id}')">Somar</button><button class="sec" onclick="fin('${r.id}')">Encerrar</button></div>`:''}
+    <button class="sec full" style="${pend===r.id?'color:var(--er)':''}" onclick="del('${r.id}')">${pend===r.id?'Toque de novo para excluir':'Excluir registro'}</button></div>`}).join(''):'<p class="mu">Nenhum registro nesta data.</p>');
+}
+function addT(id){
+  const r=D.rentals.find(x=>x.id==id),t=D.times.find(x=>x.id==$('#a_'+id).value);if(!r||!t)return;
+  r.it.push({m:t.m,p:t.p,t:Date.now()});save();list();
+}
+function fin(id){const r=D.rentals.find(x=>x.id==id);if(r){r.live=false;save();hoje($('#m'))}}
+function del(id){
+  if(pend===id){D.rentals=D.rentals.filter(x=>x.id!=id);pend=null;save();hoje($('#m'));return}
+  pend=id;list();setTimeout(()=>{if(pend===id){pend=null;list()}},3000);
+}
+function tick(){
+  if(!D||tab!=='hoje')return;let flip=false;
+  document.querySelectorAll('[data-cd]').forEach(el=>{
+    const r=D.rentals.find(x=>x.id==el.dataset.cd);if(!r)return;
+    const rem=endOf(r)-Date.now();el.textContent=(rem>0?'':'+')+fmt(Math.abs(rem));
+    if((rem<=0)!==(el.dataset.e==='1'))flip=true;
+  });
+  if(flip){list();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!D)return;
+  if(autoDay&&day!==ymd(new Date())){day=ymd(new Date());if(tab=='hoje')return hoje($('#m'))}
+  if(tab=='hoje')list();
+});
+
+/* Config */
+function cfg(m){
+  m.innerHTML=`<div class="card"><h2>Tempos e valores</h2><p class="mu">Estes são os tempos que aparecem na hora de registrar. Edite à vontade: registros antigos não mudam.</p>
+  <div class="row2 mu"><span>Minutos</span><span></span><span>Valor (R$)</span><span></span><span></span></div>
+  ${D.times.map((t,i)=>`<div class="row2"><input type="number" inputmode="numeric" value="${t.m}" onchange="ut(${i},'m',this.value)"><span>min</span><input type="number" step="0.01" inputmode="decimal" value="${t.p}" onchange="ut(${i},'p',this.value)"><span>R$</span><button class="x" onclick="dt(${i})">✕</button></div>`).join('')}
+  <div class="row2"><input id="nm" type="number" inputmode="numeric" placeholder="Min"><span>min</span><input id="np" type="number" step="0.01" inputmode="decimal" placeholder="Valor"><span>R$</span><button onclick="at()">＋</button></div></div>
+  <div class="card"><h2>Veículos</h2>
+  ${D.vehicles.map((v,i)=>`<div class="row3"><input value="${esc(v.name)}" onchange="uv(${i},this.value)"><button class="x" onclick="dv(${i})">✕</button></div>`).join('')}
+  <div class="row3"><input id="nv" placeholder="Novo veículo"><button onclick="av()">＋</button></div></div>`;
+}
+function ut(i,k,v){const t=D.times[i];t[k]=k=='m'?Math.max(1,Math.round(num(v))):num(v);save()}
+function dt(i){D.times.splice(i,1);save();cfg($('#m'))}
+function at(){const m=Math.round(num($('#nm').value)),p=num($('#np').value);if(!m)return toast('Informe os minutos.');D.times.push({id:uid(),m,p});D.times.sort((a,b)=>a.m-b.m);save();cfg($('#m'))}
+function uv(i,v){if(v.trim()){D.vehicles[i].name=v.trim();save()}}
+function dv(i){D.vehicles.splice(i,1);save();cfg($('#m'))}
+function av(){const n=$('#nv').value.trim();if(!n)return;D.vehicles.push({id:uid(),name:n});save();cfg($('#m'))}
+
+/* Relatório */
+function range(p,ref){
+  const d=new Date(ref+'T12:00:00');let a,b;
+  if(p=='dia')a=b=d;
+  else if(p=='semana'){a=new Date(d);a.setDate(d.getDate()-(d.getDay()+6)%7);b=new Date(a);b.setDate(a.getDate()+6)}
+  else if(p=='mes'){a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,0)}
+  else{a=new Date(d.getFullYear(),0,1);b=new Date(d.getFullYear(),11,31)}
+  return[ymd(a),ymd(b)];
+}
+function stats(){
+  const[a,b]=range(rp,rref),rs=D.rentals.filter(r=>r.d>=a&&r.d<=b),m={};let total=0;
+  rs.forEach(r=>{const v=tp(r);total+=v;const o=m[r.v]||(m[r.v]={name:(D.vehicles.find(x=>x.id==r.v)||{name:r.vn}).name,n:0,v:0});o.n++;o.v+=v});
+  return{a,b,total,n:rs.length,rows:Object.values(m).sort((x,y)=>y.v-x.v)};
+}
+function rel(m){
+  const s=stats();
+  m.innerHTML=`<div class="card"><div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(([k,l])=>`<button class="${k==rp?'':'sec'}" onclick="setP('${k}')">${l}</button>`).join('')}</div>
+  <input type="date" value="${rref}" onchange="rref=this.value||rref;rel($('#m'))">
+  <p class="mu">Período: ${dmy(s.a)}${s.a!==s.b?' a '+dmy(s.b):''}</p>
+  <div class="mu">Total recebido</div><div class="val" style="margin-top:0">${R(s.total)}</div><p class="mu">${s.n} aluguel(is)</p>
+  <h2>Participação por veículo</h2>
+  ${s.rows.length?s.rows.map(o=>{const p=s.total?o.v/s.total*100:0;return `<div class="row"><span>${esc(o.name)} <span class="mu">· ${o.n}×</span></span><b>${R(o.v)} · ${p.toFixed(0)}%</b></div><div class="bar"><div style="width:${p}%"></div></div>`}).join(''):'<p class="mu">Sem registros neste período.</p>'}
+  <button class="full" onclick="pdf()">Exportar PDF</button></div>`;
+}
+function setP(k){rp=k;rel($('#m'))}
+async function pdf(){
+  if(!window.jspdf)return toast('Gerador de PDF indisponível.');
+  const s=stats(),doc=new window.jspdf.jsPDF(),c=v=>R(v).replace(/\s/g,' ');let y=20;
+  doc.setFontSize(16);doc.text('Relatório de aluguéis',14,y);y+=9;
+  doc.setFontSize(11);doc.text('Período: '+dmy(s.a)+(s.a!==s.b?' a '+dmy(s.b):''),14,y);y+=7;
+  doc.text('Total recebido: '+c(s.total)+'   |   Aluguéis: '+s.n,14,y);y+=11;
+  doc.setFont(undefined,'bold');doc.text('Veículo',14,y);doc.text('Aluguéis',90,y);doc.text('Valor',125,y);doc.text('Share',170,y);doc.setFont(undefined,'normal');y+=7;
+  s.rows.forEach(o=>{if(y>275){doc.addPage();y=20}doc.text(String(o.name),14,y);doc.text(String(o.n),90,y);doc.text(c(o.v),125,y);doc.text((s.total?o.v/s.total*100:0).toFixed(0)+'%',170,y);y+=7});
+  try{
+    const dl=window.claude&&await window.claude.use('downloads');
+    if(!dl)return toast('Download indisponível neste ambiente.');
+    await dl.save({filename:'relatorio-'+s.a+(s.a!==s.b?'_a_'+s.b:'')+'.pdf',data:new Uint8Array(doc.output('arraybuffer'))});
+  }catch(e){if(!e||e.code!=='declined')toast('Não foi possível salvar o PDF.')}
+}
+
+if(me&&users[me])enter(me);else authView('login');
+</script></body></html>
