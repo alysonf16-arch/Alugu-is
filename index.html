@@ -13,7 +13,12 @@ body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-appl
 h1{font-size:22px;margin:8px 0}h2{font-size:17px;margin:0 0 10px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
 label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
-input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:11px}
+input,select{width:100%;min-width:0;min-height:46px;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:11px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left;line-height:1.2}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dg>div{min-width:0}
+.sm{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 14px}.sm>div{background:var(--bg);border-radius:10px;padding:8px 10px;min-width:0}.sm span{display:block;font-size:12px;color:var(--mu)}.sm b{font-size:15px}
+.tb{width:100%;min-width:560px;border-collapse:collapse;font-size:13px}.tb th,.tb td{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}.tb th{color:var(--mu);font-weight:600}.tb .r{text-align:right}
 button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--pr);color:var(--prt);font-weight:600;cursor:pointer}
 button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
 button.lnk{background:none;color:var(--pr);padding:6px 0;font-weight:500}
@@ -28,7 +33,7 @@ button.x{background:var(--erb);color:var(--er);padding:10px 12px}
 .t-run{background:var(--okb);color:var(--ok)}.t-end{background:var(--erb);color:var(--er)}.t-fin{background:var(--bg);color:var(--mu);border:1px solid var(--bd)}
 .cd{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;margin:6px 0}.cd.e{color:var(--er)}
 .acts{display:grid;grid-template-columns:1fr auto auto;gap:6px;margin-top:8px}
-.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}.seg button{padding:10px 2px;font-size:14px}
 .bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden;margin:4px 0 12px}.bar div{height:100%;background:var(--pr)}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;background:none;color:var(--mu);border-radius:8px}nav button.on{color:var(--pr)}
@@ -50,7 +55,7 @@ const fmt=ms=>{ms=Math.floor(ms/1000);const h=Math.floor(ms/3600),m=Math.floor(m
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const num=v=>Math.max(0,parseFloat(String(v).replace(',','.'))||0);
 async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
-let users=jp(st.get('alu_users'),{}),me=st.get('alu_me'),D=null,day=ymd(new Date()),autoDay=true,tab='hoje',timer,pend=null,rp='dia',rref=ymd(new Date());
+let users=jp(st.get('alu_users'),{}),me=st.get('alu_me'),D=null,day=ymd(new Date()),autoDay=true,tab='hoje',timer,pend=null,rp='dia',rref=ymd(new Date()),rto=ymd(new Date()),rfrom=ymd(new Date(new Date().getFullYear(),new Date().getMonth(),1));
 const save=()=>st.set('alu_d_'+me,JSON.stringify(D));
 const saveU=()=>st.set('alu_users',JSON.stringify(users));
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)}
@@ -63,7 +68,7 @@ function authView(mode,note){
   let h='<h1>🚗 Controle de Aluguéis</h1>'+(note?`<div class="okm">${esc(note)}</div>`:'');
   if(mode=='login')h+=`<div class="card">${em}${pw('p','Senha')}<button class="full" onclick="login()">Entrar</button><div id="msg" class="err"></div><div class="row"><button class="lnk" onclick="authView('forgot')">Esqueci minha senha</button><button class="lnk" onclick="authView('reg')">Criar conta</button></div></div>`;
   if(mode=='reg')h+=`<div class="card"><h2>Criar conta</h2>${em}${pw('p','Senha (mínimo 6 caracteres)')}${pw('p2','Repita a senha')}<button class="full" onclick="register()">Cadastrar</button><div id="msg" class="err"></div><button class="lnk" onclick="authView('login')">Já tenho conta</button></div>`;
-  if(mode=='forgot')h+=`<div class="card"><h2>Recuperar senha</h2><p class="mu">Informe seu e-mail, o código de recuperação recebido no cadastro e a nova senha.</p>${em}<label>Código de recuperação</label><input id="k" autocapitalize="characters" placeholder="XXXX-XXXX">${pw('p','Nova senha')}<button class="full" onclick="reset()">Redefinir senha</button><div id="msg" class="err"></div><button class="lnk" onclick="authView('login')">Voltar</button></div>`;
+  if(mode=='forgot')h+=`<div class="card"><h2>Recuperar senha</h2><p class="mu">Informe seu e-mail e a nova senha.</p>${em}${pw('p','Nova senha')}<button class="full" onclick="reset()">Redefinir senha</button><div id="msg" class="err"></div><button class="lnk" onclick="authView('login')">Voltar</button></div>`;
   if(mode=='code')h+=`<div class="card"><h2>Guarde seu código de recuperação</h2><p class="mu">Ele aparece só agora e é necessário para redefinir a senha caso você a esqueça.</p><div class="val" style="letter-spacing:2px">${esc(note2)}</div><button class="full" onclick="enter(pendEmail)">Já anotei, continuar</button></div>`;
   $('#root').innerHTML=h;
 }
@@ -74,10 +79,7 @@ async function register(){
   if(p.length<6)return msg('A senha precisa ter ao menos 6 caracteres.');
   if(p!==$('#p2').value)return msg('As senhas não conferem.');
   if(users[e])return msg('Este e-mail já está cadastrado.');
-  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(8));
-  const code=[...r].map(x=>A[x%A.length]).join(''),s=uid();
-  users[e]={s,h:await hash(s+p),k:await hash(s+code)};saveU();
-  note2=code.slice(0,4)+'-'+code.slice(4);pendEmail=e;authView('code');
+  const s=uid();users[e]={s,h:await hash(s+p)};saveU();enter(e);
 }
 async function login(){
   const e=$('#e').value.trim().toLowerCase(),u=users[e];
@@ -85,17 +87,17 @@ async function login(){
   enter(e);
 }
 async function reset(){
-  const e=$('#e').value.trim().toLowerCase(),u=users[e],k=$('#k').value.replace(/[^A-Za-z0-9]/g,'').toUpperCase(),p=$('#p').value;
-  if(!u||await hash(u.s+k)!==u.k)return msg('E-mail ou código de recuperação incorretos.');
+  const e=$('#e').value.trim().toLowerCase(),u=users[e],p=$('#p').value;
+  if(!u)return msg('E-mail não encontrado neste aparelho.');
   if(p.length<6)return msg('A nova senha precisa ter ao menos 6 caracteres.');
   u.h=await hash(u.s+p);saveU();authView('login','Senha redefinida. Faça login.');
 }
 function enter(e){
   me=e;st.set('alu_me',e);
   D=jp(st.get('alu_d_'+e),null)||{vehicles:['Carro 1','Drift 1','Drift 2','Drift 3'].map(n=>({id:uid(),name:n})),times:[10,15,20].map(m=>({id:uid(),m,p:m})),rentals:[]};
-  save();tab='hoje';day=ymd(new Date());autoDay=true;app();
+  save();rang=new Set(D.rentals.filter(r=>r.live&&endOf(r)<=Date.now()).map(r=>r.id+':'+endOf(r)));tab='hoje';day=ymd(new Date());autoDay=true;app();arm();
 }
-function logout(){me=null;st.set('alu_me','');D=null;clearInterval(timer);authView('login')}
+function logout(){try{aud.pause()}catch(e){}tlOK=false;me=null;st.set('alu_me','');D=null;clearInterval(timer);authView('login')}
 
 /* ---------- App ---------- */
 const tp=r=>r.it.reduce((a,i)=>a+i.p,0),tm=r=>r.it.reduce((a,i)=>a+i.m,0);
@@ -113,12 +115,42 @@ function show(){
   const m=$('#m');tab=='hoje'?hoje(m):tab=='rel'?rel(m):cfg(m);
 }
 
+/* Alarme sonoro */
+const SR=4000,aud=new Audio();let tlOK=false,tries=0,aurl=null,ac=null,rang=new Set();
+aud.onended=()=>{tlOK=false};
+function wav(){
+  const t0=Date.now(),ev=D.rentals.filter(r=>r.live).map(r=>(endOf(r)-t0)/1000).filter(t=>t>0&&t<5400).sort((a,b)=>a-b);
+  if(!ev.length)return null;
+  const n=Math.ceil(ev[ev.length-1]+10)*SR,u=new Uint8Array(44+n).fill(128),dv=new DataView(u.buffer),w=(o,s)=>[...s].forEach((c,i)=>u[o+i]=c.charCodeAt(0));
+  w(0,'RIFF');dv.setUint32(4,36+n,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,SR,true);dv.setUint32(28,SR,true);dv.setUint16(32,1,true);dv.setUint16(34,8,true);w(36,'data');dv.setUint32(40,n,true);
+  ev.forEach(t=>{for(let g=0;g<5;g++)for(let b=0;b<4;b++){const s=44+Math.floor((t+g*1.6+b*.25)*SR);for(let i=0;i<600;i++)u[s+i]=128+Math.round(110*Math.sin(Math.PI*i/2))}});
+  return{blob:new Blob([u],{type:'audio/wav'}),t0};
+}
+function arm(auto){
+  if(!auto)tries=0;
+  try{aud.pause()}catch(e){}
+  tlOK=false;if(!D)return;
+  const b=wav();if(!b)return;
+  if(aurl)URL.revokeObjectURL(aurl);
+  aurl=URL.createObjectURL(b.blob);aud.src=aurl;
+  aud.play().then(()=>{tlOK=true;try{aud.currentTime=(Date.now()-b.t0)/1000}catch(e){}
+    if(window.MediaMetadata&&navigator.mediaSession)navigator.mediaSession.metadata=new MediaMetadata({title:'Cronômetro de aluguéis'})}).catch(()=>{tlOK=false});
+}
+function webBeep(){
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const t=ac.currentTime;
+  for(let g=0;g<5;g++)for(let b=0;b<4;b++){const o=ac.createOscillator(),k=ac.createGain(),s=t+g*1.6+b*.25;o.frequency.value=1000;o.connect(k);k.connect(ac.destination);k.gain.setValueAtTime(.4,s);k.gain.setValueAtTime(0,s+.15);o.start(s);o.stop(s+.16)}}catch(e){}
+}
+document.addEventListener('pointerdown',()=>{
+  try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  if(!tlOK&&D&&D.rentals.some(r=>r.live&&endOf(r)>Date.now())&&tries++<3)arm(true);
+});
+
 /* Hoje */
 function hoje(m){
-  const busy=new Set(D.rentals.filter(r=>r.live).map(r=>r.v)),past=day!==ymd(new Date());
+  const busy=new Set(D.rentals.filter(r=>r.live).map(r=>r.v)),past=day!==ymd(new Date()),av=past?D.vehicles:D.vehicles.filter(v=>!busy.has(v.id));
   m.innerHTML=`<div class="card"><h2>Novo aluguel</h2>
   <label>Data do registro</label><input id="dt" type="date" value="${day}" onchange="setDay(this.value)">
-  <label>Veículo</label><select id="vs">${opts(D.vehicles,v=>`<option value="${v.id}">${esc(v.name)}${busy.has(v.id)?' (em uso)':''}</option>`)}</select>
+  <label>Veículo</label><select id="vs">${av.length?opts(av,v=>`<option value="${v.id}">${esc(v.name)}</option>`):'<option value="">Todos em uso</option>'}</select>
   <label>Cliente</label><input id="cl" placeholder="Nome do cliente" autocomplete="off">
   <label>Tempo</label><select id="ts" onchange="upd()">${opts(D.times,t=>`<option value="${t.id}">${t.m} min</option>`)}</select>
   <div class="val">A receber: <span id="val">${R(0)}</span></div>
@@ -130,11 +162,12 @@ function setDay(v){if(!v)return;day=v;autoDay=v===ymd(new Date());hoje($('#m'))}
 function upd(){const t=D.times.find(x=>x.id==$('#ts').value);$('#val').textContent=R(t?t.p:0)}
 function add(){
   const v=D.vehicles.find(x=>x.id==$('#vs').value),t=D.times.find(x=>x.id==$('#ts').value),c=$('#cl').value.trim();
-  if(!v||!t)return toast('Cadastre veículos e tempos em Config.');
+  if(!v||!t)return toast(!v&&D.vehicles.length&&t?'Todos os veículos estão em uso.':'Cadastre veículos e tempos em Config.');
   if(!c)return toast('Digite o nome do cliente.');
   const past=day!==ymd(new Date()),s=past?new Date(day+'T12:00:00').getTime():Date.now();
-  D.rentals.push({id:uid(),v:v.id,vn:v.name,c,d:day,s,live:!past,it:[{m:t.m,p:t.p,t:s}]});
-  save();$('#cl').value='';hoje($('#m'));
+  if(!past&&D.rentals.some(r=>r.live&&r.v==v.id))return toast('Este veículo está em uso.');
+  D.rentals.push({id:uid(),v:v.id,vn:v.name,c,d:day,s,live:!past,man:past,it:[{m:t.m,p:t.p,t:s}]});
+  save();$('#cl').value='';hoje($('#m'));arm();
 }
 function list(){
   const el=$('#list');if(!el)return;
@@ -152,21 +185,26 @@ function list(){
 }
 function addT(id){
   const r=D.rentals.find(x=>x.id==id),t=D.times.find(x=>x.id==$('#a_'+id).value);if(!r||!t)return;
-  r.it.push({m:t.m,p:t.p,t:Date.now()});save();list();
+  r.it.push({m:t.m,p:t.p,t:Date.now()});save();list();arm();
 }
-function fin(id){const r=D.rentals.find(x=>x.id==id);if(r){r.live=false;save();hoje($('#m'))}}
+function fin(id){const r=D.rentals.find(x=>x.id==id);if(r){r.live=false;r.fe=Date.now();save();hoje($('#m'));arm()}}
 function del(id){
-  if(pend===id){D.rentals=D.rentals.filter(x=>x.id!=id);pend=null;save();hoje($('#m'));return}
+  if(pend===id){D.rentals=D.rentals.filter(x=>x.id!=id);pend=null;save();hoje($('#m'));arm();return}
   pend=id;list();setTimeout(()=>{if(pend===id){pend=null;list()}},3000);
 }
 function tick(){
-  if(!D||tab!=='hoje')return;let flip=false;
+  if(!D)return;let flip=false;const now=Date.now();
+  D.rentals.forEach(r=>{
+    if(!r.live)return;const e=endOf(r),k=r.id+':'+e;
+    if(e<=now&&!rang.has(k)){rang.add(k);if(now-e<60000&&!tlOK)webBeep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(x){}}
+  });
+  if(tab!=='hoje')return;
   document.querySelectorAll('[data-cd]').forEach(el=>{
     const r=D.rentals.find(x=>x.id==el.dataset.cd);if(!r)return;
-    const rem=endOf(r)-Date.now();el.textContent=(rem>0?'':'+')+fmt(Math.abs(rem));
+    const rem=endOf(r)-now;el.textContent=(rem>0?'':'+')+fmt(Math.abs(rem));
     if((rem<=0)!==(el.dataset.e==='1'))flip=true;
   });
-  if(flip){list();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+  if(flip)list();
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden||!D)return;
@@ -191,9 +229,11 @@ function uv(i,v){if(v.trim()){D.vehicles[i].name=v.trim();save()}}
 function dv(i){D.vehicles.splice(i,1);save();cfg($('#m'))}
 function av(){const n=$('#nv').value.trim();if(!n)return;D.vehicles.push({id:uid(),name:n});save();cfg($('#m'))}
 
+const hmS=ms=>new Date(ms).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),vnS=r=>(D.vehicles.find(x=>x.id==r.v)||{name:r.vn}).name,manS=r=>{const d=new Date(r.s);return r.man||(d.getHours()==12&&!d.getMinutes()&&!d.getSeconds()&&!d.getMilliseconds())};
 /* Relatório */
 function range(p,ref){
   const d=new Date(ref+'T12:00:00');let a,b;
+  if(p=='per')return rfrom<=rto?[rfrom,rto]:[rto,rfrom];
   if(p=='dia')a=b=d;
   else if(p=='semana'){a=new Date(d);a.setDate(d.getDate()-(d.getDay()+6)%7);b=new Date(a);b.setDate(a.getDate()+6)}
   else if(p=='mes'){a=new Date(d.getFullYear(),d.getMonth(),1);b=new Date(d.getFullYear(),d.getMonth()+1,0)}
@@ -203,32 +243,52 @@ function range(p,ref){
 function stats(){
   const[a,b]=range(rp,rref),rs=D.rentals.filter(r=>r.d>=a&&r.d<=b),m={};let total=0;
   rs.forEach(r=>{const v=tp(r);total+=v;const o=m[r.v]||(m[r.v]={name:(D.vehicles.find(x=>x.id==r.v)||{name:r.vn}).name,n:0,v:0});o.n++;o.v+=v});
-  return{a,b,total,n:rs.length,rows:Object.values(m).sort((x,y)=>y.v-x.v)};
+  return{a,b,total,n:rs.length,list:rs.sort((x,y)=>x.d.localeCompare(y.d)||x.s-y.s),rows:Object.values(m).sort((x,y)=>y.v-x.v)};
 }
 function rel(m){
   const s=stats();
-  m.innerHTML=`<div class="card"><div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano']].map(([k,l])=>`<button class="${k==rp?'':'sec'}" onclick="setP('${k}')">${l}</button>`).join('')}</div>
-  <input type="date" value="${rref}" onchange="rref=this.value||rref;rel($('#m'))">
+  m.innerHTML=`<div class="card"><div class="seg">${[['dia','Dia'],['semana','Semana'],['mes','Mês'],['ano','Ano'],['per','Período']].map(([k,l])=>`<button class="${k==rp?'':'sec'}" onclick="setP('${k}')">${l}</button>`).join('')}</div>
+  ${rp=='per'?`<div class="dg"><div><label>De</label><input type="date" value="${rfrom}" onchange="rfrom=this.value||rfrom;rel($('#m'))"></div><div><label>Até</label><input type="date" value="${rto}" onchange="rto=this.value||rto;rel($('#m'))"></div></div>`:`<label>Data de referência</label><input type="date" value="${rref}" onchange="rref=this.value||rref;rel($('#m'))">`}
   <p class="mu">Período: ${dmy(s.a)}${s.a!==s.b?' a '+dmy(s.b):''}</p>
-  <div class="mu">Total recebido</div><div class="val" style="margin-top:0">${R(s.total)}</div><p class="mu">${s.n} aluguel(is)</p>
+  <div class="sm"><div><span>Total recebido</span><b>${R(s.total)}</b></div><div><span>Aluguéis</span><b>${s.n}</b></div><div><span>Ticket médio</span><b>${R(s.n?s.total/s.n:0)}</b></div></div>
   <h2>Participação por veículo</h2>
   ${s.rows.length?s.rows.map(o=>{const p=s.total?o.v/s.total*100:0;return `<div class="row"><span>${esc(o.name)} <span class="mu">· ${o.n}×</span></span><b>${R(o.v)} · ${p.toFixed(0)}%</b></div><div class="bar"><div style="width:${p}%"></div></div>`}).join(''):'<p class="mu">Sem registros neste período.</p>'}
+  ${s.list.length?`<h2 style="margin-top:16px">Detalhamento dos aluguéis</h2><div style="overflow-x:auto"><table class="tb"><thead><tr><th>Data</th><th>Cliente</th><th>Veículo</th><th>Início</th><th>Término</th><th>Tempo</th><th class="r">Valor pago</th></tr></thead><tbody>${s.list.map(r=>{const mn=manS(r);return `<tr><td>${dmy(r.d)}</td><td>${esc(r.c)}</td><td>${esc(vnS(r))}</td><td>${mn?'-':hmS(r.s)}</td><td>${mn?'-':r.live?'Em uso':hmS(r.fe||endOf(r))}</td><td>${tm(r)} min</td><td class="r">${R(tp(r))}</td></tr>`}).join('')}</tbody><tfoot><tr><td colspan="6"><b>Total</b></td><td class="r"><b>${R(s.total)}</b></td></tr></tfoot></table></div>`:''}
   <button class="full" onclick="pdf()">Exportar PDF</button></div>`;
 }
 function setP(k){rp=k;rel($('#m'))}
-async function pdf(){
+async function pdf(){try{await pdf2()}catch(e){toast('Erro ao gerar o PDF: '+(e&&e.message||e))}}
+async function pdf2(){
   if(!window.jspdf)return toast('Gerador de PDF indisponível.');
-  const s=stats(),doc=new window.jspdf.jsPDF(),c=v=>R(v).replace(/\s/g,' ');let y=20;
-  doc.setFontSize(16);doc.text('Relatório de aluguéis',14,y);y+=9;
-  doc.setFontSize(11);doc.text('Período: '+dmy(s.a)+(s.a!==s.b?' a '+dmy(s.b):''),14,y);y+=7;
-  doc.text('Total recebido: '+c(s.total)+'   |   Aluguéis: '+s.n,14,y);y+=11;
-  doc.setFont(undefined,'bold');doc.text('Veículo',14,y);doc.text('Aluguéis',90,y);doc.text('Valor',125,y);doc.text('Share',170,y);doc.setFont(undefined,'normal');y+=7;
-  s.rows.forEach(o=>{if(y>275){doc.addPage();y=20}doc.text(String(o.name),14,y);doc.text(String(o.n),90,y);doc.text(c(o.v),125,y);doc.text((s.total?o.v/s.total*100:0).toFixed(0)+'%',170,y);y+=7});
-  try{
-    const dl=window.claude&&await window.claude.use('downloads');
-    if(!dl)return toast('Download indisponível neste ambiente.');
-    await dl.save({filename:'relatorio-'+s.a+(s.a!==s.b?'_a_'+s.b:'')+'.pdf',data:new Uint8Array(doc.output('arraybuffer'))});
-  }catch(e){if(!e||e.code!=='declined')toast('Não foi possível salvar o PDF.')}
+  const s=stats(),doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),c=v=>R(v).replace(/\s/g,' '),W=297,M=14,hm=ms=>new Date(ms).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),vn=r=>(D.vehicles.find(x=>x.id==r.v)||{name:r.vn}).name,man=r=>{const d=new Date(r.s);return r.man||(d.getHours()==12&&!d.getMinutes()&&!d.getSeconds()&&!d.getMilliseconds())};
+  const per=dmy(s.a)+(s.a!==s.b?' a '+dmy(s.b):''),T=(t,x,y,o)=>doc.text(String(t),x,y,o),bold=b=>doc.setFont('helvetica',b?'bold':'normal');
+  const hdr=()=>{doc.setFillColor(36,87,230);doc.rect(0,0,W,24,'F');doc.setTextColor(255);bold(1);doc.setFontSize(18);T('Relatório de aluguéis',M,15);bold(0);doc.setFontSize(10);T('Período: '+per,W-M,15,{align:'right'});doc.setTextColor(20,24,31)};
+  let y=34;hdr();
+  [['Total recebido',c(s.total)],['Aluguéis',s.n],['Ticket médio',c(s.n?s.total/s.n:0)]].forEach(([l,v],i)=>{const x=M+i*91;doc.setFillColor(243,245,249);doc.roundedRect(x,y,87,22,2,2,'F');doc.setFontSize(9);doc.setTextColor(102,112,133);T(l,x+5,y+8);doc.setFontSize(15);bold(1);doc.setTextColor(20,24,31);T(v,x+5,y+17);bold(0)});
+  y+=33;doc.setFontSize(12);bold(1);T('Participação por veículo',M,y);bold(0);y+=7;doc.setFontSize(10);
+  if(!s.rows.length){T('Sem registros neste período.',M,y);y+=8}
+  s.rows.forEach(o=>{if(y>190){doc.addPage();hdr();y=34}const p=s.total?o.v/s.total*100:0;doc.setFontSize(10);T(o.name,M,y+4);doc.setFillColor(230,233,240);doc.rect(70,y,110,5,'F');doc.setFillColor(36,87,230);doc.rect(70,y,110*p/100,5,'F');T(p.toFixed(1)+'%',184,y+4);T(o.n+' aluguel(is)',204,y+4);T(c(o.v),W-M,y+4,{align:'right'});y+=8});
+  const cols=[['Data',28],['Cliente',70],['Veículo',48],['Início',24],['Término',24],['Tempo',32],['Valor pago',43]];
+  const th=()=>{doc.setFillColor(36,87,230);doc.rect(M,y,269,8,'F');doc.setTextColor(255);bold(1);doc.setFontSize(9);let x=M;cols.forEach(([l,w],i)=>{i==6?T(l,x+w-2,y+5.5,{align:'right'}):T(l,x+2,y+5.5);x+=w});doc.setTextColor(20,24,31);bold(0);y+=8};
+  y+=5;if(y>165){doc.addPage();hdr();y=34}
+  doc.setFontSize(12);bold(1);T('Detalhamento dos aluguéis',M,y);bold(0);y+=4;th();doc.setFontSize(9);
+  s.list.forEach((r,k)=>{if(y>192){doc.addPage();hdr();y=34;th();doc.setFontSize(9)}
+    if(k%2){doc.setFillColor(246,247,250);doc.rect(M,y,269,7,'F')}
+    const mn=man(r),v=[dmy(r.d),r.c,vn(r),mn?'-':hm(r.s),mn?'-':r.live?'Em uso':hm(r.fe||endOf(r)),tm(r)+' min',c(tp(r))];let x=M;
+    cols.forEach(([,w],i)=>{const t=doc.splitTextToSize(String(v[i]),w-4)[0]||'';i==6?T(t,x+w-2,y+5,{align:'right'}):T(t,x+2,y+5);x+=w});y+=7});
+  if(s.list.length){if(y>192){doc.addPage();hdr();y=34}doc.setDrawColor(36,87,230);doc.line(M,y,M+269,y);bold(1);doc.setFontSize(10);T('Total',M+2,y+6);T(c(s.total),M+267,y+6,{align:'right'});bold(0)}
+  const n=doc.getNumberOfPages(),g=new Date().toLocaleString('pt-BR');
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(102,112,133);T('Gerado em '+g,M,204);T('Página '+i+' de '+n,W-M,204,{align:'right'})}
+  const fn='relatorio-'+s.a+(s.a!==s.b?'_a_'+s.b:'')+'.pdf';
+  let dl=null;
+  try{dl=window.claude?await window.claude.use('downloads'):null}catch(e){}
+  if(dl){
+    try{await dl.save({filename:fn,data:new Blob([doc.output('arraybuffer')],{type:'application/pdf'})})}
+    catch(e){if(!e||e.code!=='declined')toast('Falha ao salvar o PDF ('+(e&&(e.code||e.message)||'erro')+')')}
+    return;
+  }
+  if(window.claude)return toast('Download indisponível neste ambiente.');
+  doc.save(fn);
 }
 
 if(me&&users[me])enter(me);else authView('login');
